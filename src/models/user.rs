@@ -3,7 +3,7 @@ use laravel::hash::PasswordHash;
 use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
-use crate::models::Timer;
+use crate::models::{ApiToken, Timer};
 
 #[model]
 #[derive(Authenticatable)]
@@ -19,6 +19,8 @@ pub struct User {
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
+    #[has_many]
+    pub api_tokens: HasMany<ApiToken>,
     #[has_many]
     pub timers: HasMany<Timer>,
 }

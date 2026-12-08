@@ -1,5 +1,4 @@
 use laravel::foundation::ApplicationBuilder;
-use laravel::http::middleware::Throttle;
 use laravel::{Application, inertia, model};
 
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
@@ -26,9 +25,6 @@ pub fn configure() -> ApplicationBuilder {
             middleware.web(|web| {
                 web.append(inertia::middleware(HandleInertiaRequests))
                     .append(example_middleware);
-            });
-            middleware.api(|api| {
-                api.append(Throttle::per_minute(60));
             });
         })
 }

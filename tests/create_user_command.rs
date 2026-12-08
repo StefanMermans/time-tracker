@@ -36,3 +36,21 @@ async fn the_create_user_command_fails_for_an_email_that_is_already_taken(app: A
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_create_user_command_normalizes_the_email_address(app: Application) -> laravel::Result<()> {
+    app.command("create_user")
+        .expects_question("Name", "Taylor")
+        .expects_question("Email", "  Taylor@Example.COM ")
+        .expects_password("Password", "secret-password")
+        .await
+        .assert_successful();
+
+    let user = User::first_where(User::email.eq("taylor@example.com"))
+        .await?
+        .expect("the command should store the email trimmed and lowercased");
+
+    assert_eq!(user.email, "taylor@example.com");
+
+    Ok(())
+}

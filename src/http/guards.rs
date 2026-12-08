@@ -1,46 +1,55 @@
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
 use laravel::auth::RequestGuard;
 use laravel::container::singleton;
-use laravel::hash;
+use laravel::model::update;
 use laravel::prelude::*;
+use laravel::rate_limit::{self, Limit};
+use laravel::time::Timestamp;
 
-use crate::models::User;
+use crate::models::{ApiToken, User};
 
 #[singleton]
-pub struct BasicAuth;
+pub struct ApiTokens;
 
-impl RequestGuard for BasicAuth {
+impl RequestGuard for ApiTokens {
     type User = User;
 
     async fn user(&self, request: &Request) -> laravel::Result<Option<User>> {
-        let Some((email, password)) = basic_credentials(request) else {
+        let failed_limit = Limit::per_minute(60);
+        let failed_key = format!("api-auth-failed:{}", request.ip());
+
+        rate_limit::check(&failed_key, failed_limit).await??;
+
+        let Some(plain_text) = request.bearer_token() else {
+            rate_limit::hit(&failed_key, failed_limit).await?;
             return Ok(None);
         };
 
-        let Some(user) = User::first_where(User::email.eq(email)).await? else {
+        let token_hash = ApiToken::hash(plain_text);
+        let now = laravel::now().timestamp();
+
+        let Some(mut token) = ApiToken::query()
+            .filter(ApiToken::token_hash.eq(token_hash))
+            .filter(ApiToken::active(now))
+            .with(ApiToken::user)
+            .first()
+            .await?
+        else {
+            rate_limit::hit(&failed_key, failed_limit).await?;
             return Ok(None);
         };
 
-        if !hash::check(&password, &user.password).await {
-            return Ok(None);
+        let user = (*token.user).clone();
+
+        if should_touch_last_used(&token, now) {
+            update!(token { last_used_at: now }).await?;
         }
 
         Ok(Some(user))
     }
 }
 
-fn basic_credentials(request: &Request) -> Option<(String, String)> {
-    let header = request.header("authorization")?;
-    let (scheme, encoded) = header.split_once(' ')?;
-
-    if !scheme.eq_ignore_ascii_case("basic") {
-        return None;
-    }
-
-    let decoded = STANDARD.decode(encoded.trim()).ok()?;
-    let credentials = String::from_utf8(decoded).ok()?;
-    let (email, password) = credentials.split_once(':')?;
-
-    Some((email.to_owned(), password.to_owned()))
+fn should_touch_last_used(token: &ApiToken, now: Timestamp) -> bool {
+    token
+        .last_used_at
+        .is_none_or(|last_used_at| last_used_at <= now.minus(5.minutes()))
 }
