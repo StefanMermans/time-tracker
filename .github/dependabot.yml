@@ -1,0 +1,52 @@
+version: 2
+
+updates:
+    - package-ecosystem: cargo
+      directory: '/'
+      schedule:
+          interval: weekly
+          day: monday
+      cooldown:
+          default-days: 7
+      groups:
+          cargo-minor-and-patch:
+              patterns:
+                  - '*'
+              exclude-patterns:
+                  # Framework 0.x minor bumps are breaking and require docs/upgrade.md steps.
+                  - laravel-rust
+              update-types:
+                  - minor
+                  - patch
+
+    - package-ecosystem: npm
+      directory: '/'
+      schedule:
+          interval: weekly
+          day: monday
+      cooldown:
+          default-days: 7
+      ignore:
+          # vite-plus and its aliased vite override must be upgraded together manually.
+          - dependency-name: vite-plus
+          - dependency-name: vite
+          - dependency-name: '@voidzero-dev/*'
+      groups:
+          npm-minor-and-patch:
+              patterns:
+                  - '*'
+              update-types:
+                  - minor
+                  - patch
+
+    - package-ecosystem: github-actions
+      directory: '/'
+      schedule:
+          interval: weekly
+          day: monday
+      cooldown:
+          default-days: 7
+      groups:
+          github-actions:
+              patterns:
+                  - '*'

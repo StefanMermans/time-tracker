@@ -2,8 +2,12 @@ name: CI
 
 on:
     push:
-        branches: [main, master, 0.x]
+        branches: [main]
     pull_request:
+    schedule:
+        # Run weekly to catch new Rust stable Clippy lints and toolchain regressions.
+        - cron: '0 6 * * 1'
+    workflow_dispatch:
 
 permissions:
     contents: read
@@ -12,10 +16,61 @@ concurrency:
     group: ${{ github.workflow }}-${{ github.ref }}
     cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+    CARGO_TERM_COLOR: always
+    CARGO_INCREMENTAL: 0
+    # Override .cargo/config.toml's shared local build-dir for Swatinem/rust-cache.
+    CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
+
 jobs:
-    rust:
-        name: Rust
+    fmt:
+        name: Rust Format
         runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+              with:
+                  toolchain: stable
+                  components: rustfmt
+
+            - name: Check formatting
+              run: cargo fmt --check
+
+    clippy:
+        name: Rust Static Analysis
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+              with:
+                  toolchain: stable
+                  components: clippy
+
+            - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+              with:
+                  cache-on-failure: true
+                  save-if: ${{ github.ref == 'refs/heads/main' }}
+
+            - name: Lint with Clippy
+              run: cargo clippy --locked --all-targets -- -D warnings
+
+            - name: Check documentation
+              env:
+                  RUSTDOCFLAGS: -D warnings
+              run: cargo doc --locked --no-deps --document-private-items
+
+    test:
+        name: Rust Tests
+        runs-on: ubuntu-latest
+        timeout-minutes: 25
         services:
             postgres:
                 image: postgres:18-alpine
@@ -25,43 +80,47 @@ jobs:
                 ports:
                     - 5432:5432
                 options: >-
-                    --health-cmd "pg_isready -U postgres"
+                    --health-cmd "pg_isready -U postgres -d laravel"
                     --health-interval 5s
                     --health-timeout 5s
                     --health-retries 10
         env:
-            CARGO_TERM_COLOR: always
-            CARGO_INCREMENTAL: 0
-            # Override .cargo/config.toml's shared local build-dir for rust-cache...
-            CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
             DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/laravel
+            RUST_BACKTRACE: 1
         steps:
-            - uses: actions/checkout@v7
-
-            - uses: dtolnay/rust-toolchain@stable
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  components: rustfmt, clippy
+                  persist-credentials: false
 
-            - name: Check formatting
-              run: cargo fmt --check
+            - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+              with:
+                  toolchain: stable
 
-            - uses: Swatinem/rust-cache@v2
+            - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+              with:
+                  tool: nextest
+
+            - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
               with:
                   cache-on-failure: true
+                  save-if: ${{ github.ref == 'refs/heads/main' }}
 
-            - name: Lint
-              run: cargo clippy --all-targets -- -D warnings
+            - name: Run tests
+              run: cargo nextest run --locked --no-fail-fast
 
-            - name: Test
-              run: cargo test
+            - name: Run doc tests
+              run: cargo test --locked --doc
 
     frontend:
         name: Frontend
         runs-on: ubuntu-latest
+        timeout-minutes: 10
         steps:
-            - uses: actions/checkout@v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
 
-            - uses: actions/setup-node@v7
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version: 24
                   cache: npm
