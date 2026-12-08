@@ -28,6 +28,10 @@ impl TimerPolicy {
     pub fn update(user: &User, timer: &Timer) -> Access {
         Self::owner_only(user, timer)
     }
+
+    pub fn delete(user: &User, timer: &Timer) -> Access {
+        Self::owner_only(user, timer)
+    }
 }
 
 impl TimerPolicy {

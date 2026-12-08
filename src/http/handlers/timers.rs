@@ -1,6 +1,6 @@
 use laravel::prelude::*;
 use laravel::{
-    http::Created,
+    http::{Created, NoContent},
     model::{create, update},
     time::Timestamp,
 };
@@ -48,4 +48,12 @@ pub async fn update(mut timer: Timer, Valid(input): Valid<UpdateTimer>) -> larav
     update!(timer { ..input }).await?;
 
     Ok(Json(timer))
+}
+
+pub async fn destroy(user: Authenticated<User>, timer: Timer) -> laravel::Result<NoContent> {
+    user.authorize(TimerPolicy::delete, &timer).await?;
+
+    timer.delete().await?;
+
+    Ok(NoContent)
 }
