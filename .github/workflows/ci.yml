@@ -32,7 +32,7 @@ jobs:
               with:
                   persist-credentials: false
 
-            - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+            - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
               with:
                   toolchain: stable
                   components: rustfmt
@@ -49,7 +49,7 @@ jobs:
               with:
                   persist-credentials: false
 
-            - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+            - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
               with:
                   toolchain: stable
                   components: clippy
@@ -92,11 +92,11 @@ jobs:
               with:
                   persist-credentials: false
 
-            - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+            - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
               with:
                   toolchain: stable
 
-            - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+            - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
               with:
                   tool: nextest
 
